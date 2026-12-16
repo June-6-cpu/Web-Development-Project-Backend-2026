@@ -13,6 +13,7 @@ builder.Services.AddDbContext<TalabatDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")
     ));
 
+// Register controllers
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -69,10 +70,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
 app.UseCors("ReactFrontend");
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
 
 app.Run();
