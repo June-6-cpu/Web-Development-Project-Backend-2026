@@ -1,152 +1,105 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using Talabat.API.Data;
-using Talabat.API.DTOs;
 using Talabat.API.Models;
 
 namespace Talabat.API.Controllers
 {
+    public record CreateReviewRequest(int Rating, string Comment);
+
     [ApiController]
-    [Route("api/reviews")]
+    [Route("api/restaurants/{restaurantId}/reviews")]
     public class ReviewsController : ControllerBase
     {
         private readonly TalabatDbContext _context;
 
-        public ReviewsController(TalabatDbContext context)
-        {
-            _context = context;
-        }
+        public ReviewsController(TalabatDbContext context) => _context = context;
 
-        [HttpGet("~/api/restaurants/{id}/reviews")]
-        public async Task<IActionResult> GetRestaurantReviews(int id)
+        private int? CurrentUserId =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+        private static bool IsValid(CreateReviewRequest r) =>
+            r.Rating >= 1 && r.Rating <= 5 && !string.IsNullOrWhiteSpace(r.Comment);
+
+        [HttpGet]
+        public async Task<IActionResult> GetReviews(int restaurantId)
         {
-            if (!await _context.Restaurants.AnyAsync(r => r.RestaurantId == id))
-                return NotFound(new { message = "Restaurant not found." });
+            var userId = CurrentUserId ?? 0;
 
             var reviews = await _context.Reviews
-                .AsNoTracking()
-                .Where(r => r.RestaurantId == id)
+                .Where(r => r.RestaurantId == restaurantId)
                 .OrderByDescending(r => r.CreatedAt)
-                .Select(r => new ReviewResponseDto
-                {
-                    Id = r.ReviewId,
-                    RestaurantId = r.RestaurantId,
-                    CustomerId = r.CustomerId,
-                    CustomerName = r.Customer.FullName,
-                    Rating = r.Rating,
-                    Comment = r.Comment,
-                    CreatedAt = r.CreatedAt
-                })
+                .Select(r => new { id = r.ReviewId, name = r.Customer.FullName, r.Rating, r.Comment, date = r.CreatedAt, isMine = r.CustomerId == userId })
                 .ToListAsync();
 
-            var averageRating = reviews.Count == 0
-                ? 0
-                : Math.Round(reviews.Average(r => r.Rating), 1);
-
-            return Ok(new { averageRating, totalReviews = reviews.Count, reviews });
+            return Ok(reviews);
         }
 
-        [Authorize(Roles = "Customer")]
+        [Authorize]
         [HttpPost]
-        public async Task<IActionResult> CreateReview(CreateReviewDto dto)
+        public async Task<IActionResult> CreateReview(int restaurantId, CreateReviewRequest request)
         {
-            if (!TryGetUserId(out var userId))
-                return Unauthorized();
+            if (CurrentUserId is not int customerId) return Unauthorized();
+            if (!IsValid(request)) return BadRequest(new { message = "Add a rating from 1 to 5 and a comment." });
 
             var order = await _context.Orders
-                .Include(o => o.Customer)
-                .FirstOrDefaultAsync(o => o.OrderId == dto.OrderId);
+                .FirstOrDefaultAsync(o => o.CustomerId == customerId && o.RestaurantId == restaurantId && o.Review == null);
 
             if (order == null)
-                return NotFound(new { message = "Order not found." });
-
-            if (order.CustomerId != userId)
-                return Forbid();
-
-            if (order.RestaurantId != dto.RestaurantId)
-                return BadRequest(new { message = "Restaurant does not match the order." });
-
-            if (order.Status != "Delivered")
-                return BadRequest(new { message = "You can only review delivered orders." });
-
-            if (await _context.Reviews.AnyAsync(r => r.OrderId == order.OrderId))
-                return Conflict(new { message = "This order already has a review." });
+                return BadRequest(new { message = "You need an order from this restaurant that you haven't reviewed yet." });
 
             var review = new Review
             {
                 OrderId = order.OrderId,
-                CustomerId = userId,
-                RestaurantId = order.RestaurantId,
-                Rating = dto.Rating,
-                Comment = dto.Comment.Trim(),
+                CustomerId = customerId,
+                RestaurantId = restaurantId,
+                Rating = request.Rating,
+                Comment = request.Comment.Trim(),
                 CreatedAt = DateTime.UtcNow
             };
 
             _context.Reviews.Add(review);
             await _context.SaveChangesAsync();
 
-            return StatusCode(201, ToDto(review, order.Customer.FullName));
+            var user = await _context.Users.FindAsync(customerId);
+
+            return Ok(new { id = review.ReviewId, name = user!.FullName, review.Rating, review.Comment, date = review.CreatedAt, isMine = true });
         }
 
         [Authorize]
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateReview(int id, UpdateReviewDto dto)
+        [HttpPut("{reviewId}")]
+        public async Task<IActionResult> UpdateReview(int restaurantId, int reviewId, CreateReviewRequest request)
         {
-            if (!TryGetUserId(out var userId))
-                return Unauthorized();
-
             var review = await _context.Reviews
-                .Include(r => r.Customer)
-                .FirstOrDefaultAsync(r => r.ReviewId == id);
+                .FirstOrDefaultAsync(r => r.ReviewId == reviewId && r.RestaurantId == restaurantId);
 
-            if (review == null)
-                return NotFound(new { message = "Review not found." });
+            if (review == null) return NotFound(new { message = "Review not found." });
+            if (review.CustomerId != CurrentUserId) return Forbid();
+            if (!IsValid(request)) return BadRequest(new { message = "Add a rating from 1 to 5 and a comment." });
 
-            if (review.CustomerId != userId)
-                return Forbid();
-
-            review.Rating = dto.Rating;
-            review.Comment = dto.Comment.Trim();
+            review.Rating = request.Rating;
+            review.Comment = request.Comment.Trim();
             await _context.SaveChangesAsync();
 
-            return Ok(ToDto(review, review.Customer.FullName));
+            return NoContent();
         }
 
         [Authorize]
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteReview(int id)
+        [HttpDelete("{reviewId}")]
+        public async Task<IActionResult> DeleteReview(int restaurantId, int reviewId)
         {
-            if (!TryGetUserId(out var userId))
-                return Unauthorized();
+            var review = await _context.Reviews
+                .FirstOrDefaultAsync(r => r.ReviewId == reviewId && r.RestaurantId == restaurantId);
 
-            var review = await _context.Reviews.FirstOrDefaultAsync(r => r.ReviewId == id);
-
-            if (review == null)
-                return NotFound(new { message = "Review not found." });
-
-            if (review.CustomerId != userId && !User.IsInRole("Admin"))
-                return Forbid();
+            if (review == null) return NotFound(new { message = "Review not found." });
+            if (review.CustomerId != CurrentUserId) return Forbid();
 
             _context.Reviews.Remove(review);
             await _context.SaveChangesAsync();
 
             return NoContent();
         }
-
-        private bool TryGetUserId(out int userId) =>
-            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
-
-        private static ReviewResponseDto ToDto(Review review, string customerName) => new()
-        {
-            Id = review.ReviewId,
-            RestaurantId = review.RestaurantId,
-            CustomerId = review.CustomerId,
-            CustomerName = customerName,
-            Rating = review.Rating,
-            Comment = review.Comment,
-            CreatedAt = review.CreatedAt
-        };
     }
 }
