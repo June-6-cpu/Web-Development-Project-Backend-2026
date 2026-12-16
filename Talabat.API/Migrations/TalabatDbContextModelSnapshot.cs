@@ -22,6 +22,57 @@ namespace Talabat.API.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Talabat.API.Models.Cart", b =>
+                {
+                    b.Property<int>("CartId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CartId"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RestaurantId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CartId");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("RestaurantId");
+
+                    b.ToTable("Carts");
+                });
+
+            modelBuilder.Entity("Talabat.API.Models.CartItem", b =>
+                {
+                    b.Property<int>("CartItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CartItemId"));
+
+                    b.Property<int>("CartId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CartItemId");
+
+                    b.HasIndex("MenuItemId");
+
+                    b.HasIndex("CartId", "MenuItemId")
+                        .IsUnique();
+
+                    b.ToTable("CartItems");
+                });
+
             modelBuilder.Entity("Talabat.API.Models.MenuItem", b =>
                 {
                     b.Property<int>("MenuItemId")
@@ -234,6 +285,44 @@ namespace Talabat.API.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Talabat.API.Models.Cart", b =>
+                {
+                    b.HasOne("Talabat.API.Models.User", "Customer")
+                        .WithOne()
+                        .HasForeignKey("Talabat.API.Models.Cart", "CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Talabat.API.Models.Restaurant", "Restaurant")
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Restaurant");
+                });
+
+            modelBuilder.Entity("Talabat.API.Models.CartItem", b =>
+                {
+                    b.HasOne("Talabat.API.Models.Cart", "Cart")
+                        .WithMany("Items")
+                        .HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Talabat.API.Models.MenuItem", "MenuItem")
+                        .WithMany()
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cart");
+
+                    b.Navigation("MenuItem");
+                });
+
             modelBuilder.Entity("Talabat.API.Models.MenuItem", b =>
                 {
                     b.HasOne("Talabat.API.Models.Restaurant", "Restaurant")
@@ -319,6 +408,11 @@ namespace Talabat.API.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Restaurant");
+                });
+
+            modelBuilder.Entity("Talabat.API.Models.Cart", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Talabat.API.Models.MenuItem", b =>
