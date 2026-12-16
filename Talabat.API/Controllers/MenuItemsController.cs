@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Talabat.API.Data;
 using Talabat.API.DTOs;
 using Talabat.API.Models;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace Talabat.API.Controllers
 {
@@ -129,21 +131,36 @@ namespace Talabat.API.Controllers
         }
 
         // POST: api/restaurants/{restaurantId}/menu-items
+        [Authorize(Roles = "RestaurantOwner")]
         [HttpPost("/api/restaurants/{restaurantId}/menu-items")]
         public async Task<IActionResult> CreateMenuItem(
             int restaurantId,
             [FromBody] CreateMenuItemRequest request)
         {
-            // Check whether the restaurant exists
-            var restaurantExists = await _context.Restaurants
-                .AnyAsync(r => r.RestaurantId == restaurantId);
+            // Find the restaurant
+            var restaurant = await _context.Restaurants
+                .FirstOrDefaultAsync(r => r.RestaurantId == restaurantId);
 
-            if (!restaurantExists)
+            if (restaurant == null)
             {
                 return NotFound(new
                 {
                     message = "Restaurant not found."
                 });
+            }
+
+            // Get the logged-in user's ID from the JWT
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(userIdValue, out var ownerId))
+            {
+                return Unauthorized();
+            }
+
+            // Check whether the logged-in user owns this restaurant
+            if (restaurant.OwnerId != ownerId)
+            {
+                return Forbid();
             }
 
             // Validate menu item details
@@ -195,6 +212,8 @@ namespace Talabat.API.Controllers
         }
 
             // PUT: api/menuitems/{id}
+
+            [Authorize(Roles = "RestaurantOwner")]
             [HttpPut("{id}")]
             public async Task<IActionResult> UpdateMenuItem(
                 int id,
@@ -210,6 +229,31 @@ namespace Talabat.API.Controllers
                     {
                         message = "Menu item not found."
                     });
+                }
+                // Find the restaurant that owns this menu item
+                var restaurant = await _context.Restaurants
+                    .FirstOrDefaultAsync(r => r.RestaurantId == menuItem.RestaurantId);
+
+                if (restaurant == null)
+                {
+                    return NotFound(new
+                    {
+                        message = "Restaurant not found."
+                    });
+                }
+
+                // Get the logged-in user's ID from the JWT
+                var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (!int.TryParse(userIdValue, out var ownerId))
+                {
+                    return Unauthorized();
+                }
+
+                // Check whether the logged-in user owns this restaurant
+                if (restaurant.OwnerId != ownerId)
+                {
+                    return Forbid();
                 }
 
                 // Validate required fields
@@ -251,6 +295,8 @@ namespace Talabat.API.Controllers
             }
 
     // DELETE: api/menuitems/{id}
+
+    [Authorize(Roles = "RestaurantOwner")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteMenuItem(int id)
     {
@@ -264,6 +310,31 @@ namespace Talabat.API.Controllers
             {
                 message = "Menu item not found."
             });
+        }
+        // Find the restaurant that owns this menu item
+        var restaurant = await _context.Restaurants
+            .FirstOrDefaultAsync(r => r.RestaurantId == menuItem.RestaurantId);
+
+        if (restaurant == null)
+        {
+            return NotFound(new
+            {
+                message = "Restaurant not found."
+            });
+        }
+
+        // Get the logged-in user's ID from the JWT
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(userIdValue, out var ownerId))
+        {
+            return Unauthorized();
+        }
+
+        // Check whether the logged-in user owns this restaurant
+        if (restaurant.OwnerId != ownerId)
+        {
+            return Forbid();
         }
 
         // Delete the menu item

@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Talabat.API.Data;
 using Talabat.API.DTOs;
 using Talabat.API.Models;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace Talabat.API.Controllers
 {
@@ -97,6 +99,8 @@ namespace Talabat.API.Controllers
         }
 
         // POST: api/restaurants
+
+        [Authorize(Roles = "RestaurantOwner")]
         [HttpPost]
         public async Task<IActionResult> CreateRestaurant(
             [FromBody] CreateRestaurantRequest request)
@@ -120,22 +124,18 @@ namespace Talabat.API.Controllers
                 });
             }
 
-            // Check that the owner exists and has the RestaurantOwner role
-            var owner = await _context.Users
-                .FirstOrDefaultAsync(u => u.UserId == request.OwnerId);
+                        // Get the owner ID from the authenticated user's JWT
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            if (owner == null || owner.Role != "RestaurantOwner")
+            if (!int.TryParse(userIdValue, out var ownerId))
             {
-                return BadRequest(new
-                {
-                    message = "Invalid restaurant owner."
-                });
+                return Unauthorized();
             }
 
             // Create the restaurant
             var restaurant = new Restaurant
             {
-                OwnerId = request.OwnerId,
+                OwnerId = ownerId,
                 Name = request.Name.Trim(),
                 CuisineCategory = request.CuisineCategory.Trim(),
                 DeliveryFee = request.DeliveryFee,
@@ -164,6 +164,7 @@ namespace Talabat.API.Controllers
         }
 
         // PUT: api/restaurants/{id}
+        [Authorize(Roles = "RestaurantOwner")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRestaurant(
             int id,
@@ -179,6 +180,18 @@ namespace Talabat.API.Controllers
                 {
                     message = "Restaurant not found."
                 });
+            }
+            // Check whether the logged-in owner owns this restaurant
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(userIdValue, out var ownerId))
+            {
+                return Unauthorized();
+            }
+
+            if (restaurant.OwnerId != ownerId)
+            {
+                return Forbid();
             }
 
             // Validate required fields
@@ -222,6 +235,7 @@ namespace Talabat.API.Controllers
         }
 
         // DELETE: api/restaurants/{id}
+        [Authorize(Roles = "RestaurantOwner")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteRestaurant(int id)
         {
@@ -235,6 +249,18 @@ namespace Talabat.API.Controllers
                 {
                     message = "Restaurant not found."
                 });
+            }
+            // Check whether the logged-in owner owns this restaurant
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(userIdValue, out var ownerId))
+            {
+                return Unauthorized();
+            }
+
+            if (restaurant.OwnerId != ownerId)
+            {
+                return Forbid();
             }
 
             // Soft delete: deactivate the restaurant
