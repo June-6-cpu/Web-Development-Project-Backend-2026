@@ -65,7 +65,7 @@ namespace Talabat.API.Data
             modelBuilder.Entity<Review>()
                 .HasOne(rv => rv.Order)
                 .WithOne(o => o.Review)
-                .HasForeignKey<Review>("OrderId");
+                .HasForeignKey<Review>(rv => rv.OrderId);
         }
     }
 }

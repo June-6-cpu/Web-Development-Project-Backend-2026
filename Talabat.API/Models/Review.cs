@@ -5,6 +5,8 @@ namespace Talabat.API.Models
         // Attributes
         public int ReviewId { get; set; }
 
+        public int OrderId { get; set; }
+
         public int CustomerId { get; set; }
 
         public int RestaurantId { get; set; }
