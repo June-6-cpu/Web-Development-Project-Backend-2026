@@ -14,6 +14,9 @@ namespace Talabat.API.Models
         public string Status { get; set; } = string.Empty;
 
         public string DeliveryAddress { get; set; } = string.Empty;
+        public string PhoneNumber { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+        public string PaymentMethod { get; set; } = string.Empty;
 
         public decimal TotalPrice { get; set; }
 

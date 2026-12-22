@@ -58,6 +58,9 @@ namespace Talabat.API.Services
             {
                 RestaurantId = cart.RestaurantId,
                 DeliveryAddress = dto.DeliveryAddress.Trim(),
+                PhoneNumber = dto.PhoneNumber,
+                Notes = dto.Notes?.Trim(),
+                PaymentMethod = dto.PaymentMethod,
                 Items = cart.Items.Select(i => new CreateOrderItemDto
                 {
                     MenuItemId = i.MenuItemId,

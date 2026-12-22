@@ -42,6 +42,9 @@ namespace Talabat.API.DTOs.orders
                 CustomerId = customerId,
                 RestaurantId = dto.RestaurantId,
                 DeliveryAddress = dto.DeliveryAddress,
+                PhoneNumber = dto.PhoneNumber,
+                Notes = dto.Notes,
+                PaymentMethod = dto.PaymentMethod,
                 Status = OrderStatus.Pending.ToString(),
                 CreatedAt = DateTime.UtcNow,
                 TotalPrice = itemsTotal + restaurant.DeliveryFee,
@@ -57,6 +60,9 @@ namespace Talabat.API.DTOs.orders
                 CreatedAt = order.CreatedAt,
                 Status = order.Status,
                 DeliveryAddress = order.DeliveryAddress,
+                PhoneNumber = order.PhoneNumber,
+                Notes = order.Notes,
+                PaymentMethod = order.PaymentMethod,
                 TotalPrice = order.TotalPrice,
                 Items = orderItems.Select(oi => new OrderItemResponseDto
                 {
@@ -115,6 +121,9 @@ namespace Talabat.API.DTOs.orders
                 CreatedAt = o.CreatedAt,
                 Status = o.Status,
                 DeliveryAddress = o.DeliveryAddress,
+                PhoneNumber = o.PhoneNumber,
+                Notes = o.Notes,
+                PaymentMethod = o.PaymentMethod,
                 TotalPrice = o.TotalPrice,
                 Items = o.OrderItems.Select(oi => new OrderItemResponseDto
                 {
@@ -143,6 +152,9 @@ namespace Talabat.API.DTOs.orders
                 CreatedAt = o.CreatedAt,
                 Status = o.Status,
                 DeliveryAddress = o.DeliveryAddress,
+                PhoneNumber = o.PhoneNumber,
+                Notes = o.Notes,
+                PaymentMethod = o.PaymentMethod,
                 TotalPrice = o.TotalPrice,
                 Items = o.OrderItems.Select(oi => new OrderItemResponseDto
                 {

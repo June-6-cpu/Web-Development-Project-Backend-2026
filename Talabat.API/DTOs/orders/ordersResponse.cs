@@ -8,6 +8,9 @@ namespace Talabat.API.DTOs.orders
         public DateTime CreatedAt { get; set; }
         public string Status { get; set; } = string.Empty;
         public string DeliveryAddress { get; set; } = string.Empty;
+        public string PhoneNumber { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+        public string PaymentMethod { get; set; } = "CashOnDelivery";
         public decimal TotalPrice { get; set; }
         public List<OrderItemResponseDto> Items { get; set; } = new();
     }
