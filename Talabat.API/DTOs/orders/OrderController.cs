@@ -16,11 +16,10 @@ namespace Talabat.API.DTOs.orders
         {
             _orderService = orderService;
         }
-    }
         //endpoints
     [HttpPost]//post request to create order
         [Authorize(Roles = "Customer")]
-        public async Task<IActionResult> CreateOrder([FromBody] ordersDto dto)
+        public async Task<IActionResult> CreateOrder([FromBody] CreateOrderDto dto)
         {
             var customerId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var result = await _orderService.CreateOrderAsync(customerId, dto);
@@ -63,3 +62,4 @@ namespace Talabat.API.DTOs.orders
 
 
     }
+}

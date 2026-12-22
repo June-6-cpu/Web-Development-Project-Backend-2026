@@ -11,7 +11,7 @@ namespace Talabat.API.DTOs.orders
         {
             _context = context;
         }
-        public async Task<OrderResponseDto> CreateOrderAsync(int customerId, ordersDto dto)
+        public async Task<OrderResponseDto> CreateOrderAsync(int customerId, CreateOrderDto dto)
         {//take copy from db and save it in _context var
             var restaurant = await _context.Restaurants.FindAsync(dto.RestaurantId);//await is for waiting db response ... grt resturant
             if (restaurant == null || !restaurant.IsActive)
