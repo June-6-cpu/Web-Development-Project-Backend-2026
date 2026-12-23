@@ -1,6 +1,47 @@
-@Talabat.API_HostAddress = http://localhost:5151
+```http
+@HostAddress = http://localhost:5151
 
-GET {{Talabat.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register a new customer
+POST {{HostAddress}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+    "fullName": "Ahmed Mohamed",
+    "email": "ahmed@gmail.com",
+    "password": "Password123!",
+    "phoneNumber": "01012345678"
+}
+
+### Login
+POST {{HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "ahmed@gmail.com",
+    "password": "NewPassword123!"
+}
+
+### Get current user
+GET {{HostAddress}}/api/auth/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiQWhtZWQgQWxpIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoiYWhtZWRAZ21haWwuY29tIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQ3VzdG9tZXIiLCJleHAiOjE3OTczMzc5NTIsImlzcyI6IlRhbGFiYXQuQVBJIiwiYXVkIjoiVGFsYWJhdC5DbGllbnQifQ.xu331y_3kAQmbe9dRLpYSaoqy8tcWR0m8rnIg3eBg0o
+
+### Update current user's profile
+PUT {{HostAddress}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiQWhtZWQgQWxpIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoiYWhtZWRAZ21haWwuY29tIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQ3VzdG9tZXIiLCJleHAiOjE3OTczMzc5NTIsImlzcyI6IlRhbGFiYXQuQVBJIiwiYXVkIjoiVGFsYWJhdC5DbGllbnQifQ.xu331y_3kAQmbe9dRLpYSaoqy8tcWR0m8rnIg3eBg0o
+
+{
+    "fullName": "Ahmed Ali",
+    "phoneNumber": "01098765432"
+}
+
+### Change password
+PUT {{HostAddress}}/api/users/me/password
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiQWhtZWQgQWxpIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoiYWhtZWRAZ21haWwuY29tIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQ3VzdG9tZXIiLCJleHAiOjE3OTczMzc5NTIsImlzcyI6IlRhbGFiYXQuQVBJIiwiYXVkIjoiVGFsYWJhdC5DbGllbnQifQ.xu331y_3kAQmbe9dRLpYSaoqy8tcWR0m8rnIg3eBg0o
+
+{
+    "currentPassword": "NewPassword123!",
+    "newPassword": "AnotherPassword123!"
+}
+

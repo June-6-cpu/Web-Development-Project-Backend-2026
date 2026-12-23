@@ -17,6 +17,8 @@ namespace Talabat.API.Data
         public DbSet<Order> Orders { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<Review> Reviews { get; set; }
+        public DbSet<Cart> Carts { get; set; }
+        public DbSet<CartItem> CartItems { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -65,7 +67,16 @@ namespace Talabat.API.Data
             modelBuilder.Entity<Review>()
                 .HasOne(rv => rv.Order)
                 .WithOne(o => o.Review)
-                .HasForeignKey<Review>("OrderId");
+           .HasForeignKey<Review>(rv => rv.OrderId);
+
+            modelBuilder.Entity<Cart>()
+                 .HasOne(c => c.Customer)
+                 .WithOne()
+                 .HasForeignKey<Cart>(c => c.CustomerId);
+
+            modelBuilder.Entity<CartItem>()
+                 .HasIndex(i => new { i.CartId, i.MenuItemId })
+                 .IsUnique();
         }
     }
 }
