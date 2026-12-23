@@ -6,7 +6,7 @@ This application uses three web servers and a PostgreSQL database. Keep one term
 |---|---|
 | React website | http://localhost:5173 |
 | ASP.NET API | http://localhost:5151 |
-| AI chat service | http://localhost:3002 |
+| AI chat service | http://localhost:5432 |
 | PostgreSQL (local setup) | localhost:3001 |
 
 The website is opened at **http://localhost:5173**. The API and AI chat service provide data and login/chat features; they are not browser portals.
