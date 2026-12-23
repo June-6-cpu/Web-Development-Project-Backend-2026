@@ -12,7 +12,7 @@ using Talabat.API.Data;
 namespace Talabat.API.Migrations
 {
     [DbContext(typeof(TalabatDbContext))]
-    [Migration("20261222071024_AddOrderCheckoutFields")]
+    [Migration("20261222075805_AddOrderCheckoutFields")]
     partial class AddOrderCheckoutFields
     {
         /// <inheritdoc />
