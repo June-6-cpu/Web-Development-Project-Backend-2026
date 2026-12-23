@@ -100,7 +100,7 @@ namespace Talabat.API.Controllers
 
         // POST: api/restaurants
 
-        [Authorize(Roles = "RestaurantOwner")]
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateRestaurant(
             [FromBody] CreateRestaurantRequest request)
