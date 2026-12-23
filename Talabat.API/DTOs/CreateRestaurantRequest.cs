@@ -12,5 +12,6 @@ namespace Talabat.API.DTOs
         public int EstimatedDeliveryMinutes { get; set; }
 
         public bool IsActive { get; set; } = true;
+        public int? OwnerId { get; set; }
     }
 }

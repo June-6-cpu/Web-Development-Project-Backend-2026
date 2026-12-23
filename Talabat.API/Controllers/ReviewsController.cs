@@ -7,7 +7,7 @@ using Talabat.API.Models;
 
 namespace Talabat.API.Controllers
 {
-    public record CreateReviewRequest(int Rating, string Comment);
+        public record CreateReviewRequest(int Rating, string Comment, int? OrderId = null);
 
     [ApiController]
     [Route("api/restaurants/{restaurantId}/reviews")]
@@ -45,11 +45,14 @@ namespace Talabat.API.Controllers
             if (!IsValid(request)) return BadRequest(new { message = "Add a rating from 1 to 5 and a comment." });
 
             var order = await _context.Orders
-                .FirstOrDefaultAsync(o => o.CustomerId == customerId && o.RestaurantId == restaurantId && o.Review == null);
+    .FirstOrDefaultAsync(o => o.CustomerId == customerId
+        && o.RestaurantId == restaurantId
+        && o.Status == "Delivered"
+        && o.Review == null
+        && (request.OrderId == null || o.OrderId == request.OrderId));
 
-            if (order == null)
-                return BadRequest(new { message = "You need an order from this restaurant that you haven't reviewed yet." });
-
+if (order == null)
+    return BadRequest(new { message = "You can only review a delivered order once." });
             var review = new Review
             {
                 OrderId = order.OrderId,

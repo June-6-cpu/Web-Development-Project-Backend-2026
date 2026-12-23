@@ -24,6 +24,30 @@ namespace Talabat.API.Controllers
             _authService = authService;
         }
 
+        [Authorize(Roles = "Admin")]
+        [HttpGet]
+        public async Task<IActionResult> GetUsers() =>
+            Ok(await _context.Users
+                .Where(u => u.Role != "Admin")
+                .OrderBy(u => u.FullName)
+                .Select(u => new { u.UserId, u.FullName, u.Email, u.Role })
+                .ToListAsync());
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}/make-owner")]
+        public async Task<IActionResult> MakeOwner(int id)
+        {
+            var user = await _context.Users.FindAsync(id);
+
+            if (user == null || user.Role == "Admin")
+                return NotFound(new { message = "User not found." });
+
+            user.Role = "RestaurantOwner";
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         [HttpPut("me")]
         public async Task<IActionResult> UpdateProfile(UpdateProfileDto dto)
         {

@@ -1,11 +1,10 @@
-
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using Talabat.API.Data;
 using Talabat.API.DTOs;
 using Talabat.API.Models;
-using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
 
 namespace Talabat.API.Controllers
 {
@@ -19,123 +18,83 @@ namespace Talabat.API.Controllers
         {
             _context = context;
         }
-        
-        // GET: api/restaurants
+
         [HttpGet]
         public async Task<IActionResult> GetRestaurants(
             [FromQuery] string? search,
             [FromQuery] string? cuisineCategory,
             [FromQuery] bool? isActive)
         {
-            var query = _context.Restaurants
-                .AsNoTracking()
-                .AsQueryable();
+            var query = _context.Restaurants.AsNoTracking();
 
-            // Search by restaurant name
             if (!string.IsNullOrWhiteSpace(search))
-            {
-                query = query.Where(r =>
-                    r.Name.ToLower().Contains(search.ToLower()));
-            }
+                query = query.Where(r => r.Name.ToLower().Contains(search.ToLower()));
 
-            // Filter by cuisine category
             if (!string.IsNullOrWhiteSpace(cuisineCategory))
-            {
-                query = query.Where(r =>
-                    r.CuisineCategory.ToLower() == cuisineCategory.ToLower());
-            }
+                query = query.Where(r => r.CuisineCategory.ToLower() == cuisineCategory.ToLower());
 
-            // Filter by active status
             if (isActive.HasValue)
-            {
                 query = query.Where(r => r.IsActive == isActive.Value);
-            }
 
-            var restaurants = await query
-                .Select(r => new
-                {
-                    r.RestaurantId,
-                    r.OwnerId,
-                    r.Name,
-                    r.CuisineCategory,
-                    r.DeliveryFee,
-                    r.EstimatedDeliveryMinutes,
-                    r.IsActive
-                })
-                .ToListAsync();
-
-            return Ok(restaurants);
+            return Ok(await query.Select(r => ToResponse(r)).ToListAsync());
         }
 
+        [Authorize(Roles = "RestaurantOwner,Admin")]
+        [HttpGet("my-restaurants")]
+        public async Task<IActionResult> GetMyRestaurants()
+        {
+            var query = _context.Restaurants.AsNoTracking();
 
-        // GET: api/restaurants/{id}
+            if (!User.IsInRole("Admin"))
+            {
+                if (!TryGetUserId(out var userId))
+                    return Unauthorized();
+
+                query = query.Where(r => r.OwnerId == userId);
+            }
+
+            return Ok(await query.Select(r => ToResponse(r)).ToListAsync());
+        }
+
         [HttpGet("{id}")]
         public async Task<IActionResult> GetRestaurant(int id)
         {
             var restaurant = await _context.Restaurants
                 .AsNoTracking()
-                .Where(r => r.RestaurantId == id)
-                .Select(r => new
-                {
-                    r.RestaurantId,
-                    r.OwnerId,
-                    r.Name,
-                    r.CuisineCategory,
-                    r.DeliveryFee,
-                    r.EstimatedDeliveryMinutes,
-                    r.IsActive
-                })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(r => r.RestaurantId == id);
 
             if (restaurant == null)
-            {
-                return NotFound(new
-                {
-                    message = "Restaurant not found."
-                });
-            }
+                return NotFound(new { message = "Restaurant not found." });
 
-            return Ok(restaurant);
+            return Ok(ToResponse(restaurant));
         }
 
-        // POST: api/restaurants
-
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "RestaurantOwner,Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateRestaurant(
             [FromBody] CreateRestaurantRequest request)
         {
-            // Validate required fields
             if (string.IsNullOrWhiteSpace(request.Name) ||
                 string.IsNullOrWhiteSpace(request.CuisineCategory))
-            {
-                return BadRequest(new
-                {
-                    message = "Restaurant name and cuisine category are required."
-                });
-            }
+                return BadRequest(new { message = "Restaurant name and cuisine category are required." });
 
-            if (request.DeliveryFee < 0 ||
-                request.EstimatedDeliveryMinutes <= 0)
-            {
-                return BadRequest(new
-                {
-                    message = "Delivery fee must be non-negative and estimated delivery time must be greater than zero."
-                });
-            }
+            if (request.DeliveryFee < 0 || request.EstimatedDeliveryMinutes <= 0)
+                return BadRequest(new { message = "Delivery fee must be non-negative and estimated delivery time must be greater than zero." });
 
-                        // Get the owner ID from the authenticated user's JWT
-            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            if (!int.TryParse(userIdValue, out var ownerId))
-            {
+            if (!TryGetUserId(out var userId))
                 return Unauthorized();
+
+            if (User.IsInRole("Admin"))
+            {
+                if (request.OwnerId == null || !await IsOwner(request.OwnerId.Value))
+                    return BadRequest(new { message = "Please choose a restaurant owner." });
+
+                userId = request.OwnerId.Value;
             }
 
-            // Create the restaurant
             var restaurant = new Restaurant
             {
-                OwnerId = ownerId,
+                OwnerId = userId,
                 Name = request.Name.Trim(),
                 CuisineCategory = request.CuisineCategory.Trim(),
                 DeliveryFee = request.DeliveryFee,
@@ -144,76 +103,36 @@ namespace Talabat.API.Controllers
             };
 
             _context.Restaurants.Add(restaurant);
-
             await _context.SaveChangesAsync();
 
-            // Return the newly created restaurant
             return CreatedAtAction(
                 nameof(GetRestaurant),
                 new { id = restaurant.RestaurantId },
-                new
-                {
-                    restaurant.RestaurantId,
-                    restaurant.OwnerId,
-                    restaurant.Name,
-                    restaurant.CuisineCategory,
-                    restaurant.DeliveryFee,
-                    restaurant.EstimatedDeliveryMinutes,
-                    restaurant.IsActive
-                });
+                ToResponse(restaurant));
         }
 
-        // PUT: api/restaurants/{id}
-        [Authorize(Roles = "RestaurantOwner")]
+        [Authorize(Roles = "RestaurantOwner,Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRestaurant(
             int id,
             [FromBody] UpdateRestaurantRequest request)
         {
-            // Find the restaurant
             var restaurant = await _context.Restaurants
                 .FirstOrDefaultAsync(r => r.RestaurantId == id);
 
             if (restaurant == null)
-            {
-                return NotFound(new
-                {
-                    message = "Restaurant not found."
-                });
-            }
-            // Check whether the logged-in owner owns this restaurant
-            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                return NotFound(new { message = "Restaurant not found." });
 
-            if (!int.TryParse(userIdValue, out var ownerId))
-            {
-                return Unauthorized();
-            }
-
-            if (restaurant.OwnerId != ownerId)
-            {
+            if (!CanManage(restaurant))
                 return Forbid();
-            }
 
-            // Validate required fields
             if (string.IsNullOrWhiteSpace(request.Name) ||
                 string.IsNullOrWhiteSpace(request.CuisineCategory))
-            {
-                return BadRequest(new
-                {
-                    message = "Restaurant name and cuisine category are required."
-                });
-            }
+                return BadRequest(new { message = "Restaurant name and cuisine category are required." });
 
-            if (request.DeliveryFee < 0 ||
-                request.EstimatedDeliveryMinutes <= 0)
-            {
-                return BadRequest(new
-                {
-                    message = "Delivery fee must be non-negative and estimated delivery time must be greater than zero."
-                });
-            }
+            if (request.DeliveryFee < 0 || request.EstimatedDeliveryMinutes <= 0)
+                return BadRequest(new { message = "Delivery fee must be non-negative and estimated delivery time must be greater than zero." });
 
-            // Update restaurant information
             restaurant.Name = request.Name.Trim();
             restaurant.CuisineCategory = request.CuisineCategory.Trim();
             restaurant.DeliveryFee = request.DeliveryFee;
@@ -222,59 +141,65 @@ namespace Talabat.API.Controllers
 
             await _context.SaveChangesAsync();
 
-            return Ok(new
-            {
-                restaurant.RestaurantId,
-                restaurant.OwnerId,
-                restaurant.Name,
-                restaurant.CuisineCategory,
-                restaurant.DeliveryFee,
-                restaurant.EstimatedDeliveryMinutes,
-                restaurant.IsActive
-            });
+            return Ok(ToResponse(restaurant));
         }
 
-        // DELETE: api/restaurants/{id}
-        [Authorize(Roles = "RestaurantOwner")]
+        [Authorize(Roles = "RestaurantOwner,Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteRestaurant(int id)
         {
-            // Find the restaurant
             var restaurant = await _context.Restaurants
                 .FirstOrDefaultAsync(r => r.RestaurantId == id);
 
             if (restaurant == null)
-            {
-                return NotFound(new
-                {
-                    message = "Restaurant not found."
-                });
-            }
-            // Check whether the logged-in owner owns this restaurant
-            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                return NotFound(new { message = "Restaurant not found." });
 
-            if (!int.TryParse(userIdValue, out var ownerId))
-            {
-                return Unauthorized();
-            }
-
-            if (restaurant.OwnerId != ownerId)
-            {
+            if (!CanManage(restaurant))
                 return Forbid();
-            }
 
-            // Soft delete: deactivate the restaurant
             restaurant.IsActive = false;
-
             await _context.SaveChangesAsync();
 
-            return Ok(new
-            {
-                message = "Restaurant deactivated successfully."
-            });
+            return Ok(new { message = "Restaurant deactivated successfully." });
         }
 
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}/owner/{ownerId}")]
+        public async Task<IActionResult> AssignOwner(int id, int ownerId)
+        {
+            var restaurant = await _context.Restaurants.FindAsync(id);
 
+            if (restaurant == null)
+                return NotFound(new { message = "Restaurant not found." });
 
+            if (!await IsOwner(ownerId))
+                return BadRequest(new { message = "This user is not a restaurant owner." });
+
+            restaurant.OwnerId = ownerId;
+            await _context.SaveChangesAsync();
+
+            return Ok(ToResponse(restaurant));
+        }
+
+        private Task<bool> IsOwner(int userId) =>
+            _context.Users.AnyAsync(u => u.UserId == userId && u.Role == "RestaurantOwner");
+
+        private bool TryGetUserId(out int userId) =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+
+        private bool CanManage(Restaurant restaurant) =>
+            User.IsInRole("Admin") ||
+            (TryGetUserId(out var userId) && restaurant.OwnerId == userId);
+
+        private static object ToResponse(Restaurant r) => new
+        {
+            r.RestaurantId,
+            r.OwnerId,
+            r.Name,
+            r.CuisineCategory,
+            r.DeliveryFee,
+            r.EstimatedDeliveryMinutes,
+            r.IsActive
+        };
     }
 }
